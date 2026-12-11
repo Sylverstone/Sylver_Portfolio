@@ -13,6 +13,7 @@ use Class\Route;
 use Class\Router;
 use JetBrains\PhpStorm\FileReference;
 use Services\MailService;
+use Twig\Environment;
 use function sortProject;
 
 class DefaultController extends BaseController
@@ -20,11 +21,44 @@ class DefaultController extends BaseController
 
     public string $name = "salut";
 
+    protected array $competences = [];
+    protected array $projets = [];
+    protected array $reseaux = [];
+
+    public function __construct(Environment $twig)
+    {
+        parent::__construct($twig);
+
+        $this->competences = $this->getJson( __DIR__ . "/../Config/competences.json");
+        $this->reseaux = $this->getJson(__DIR__ . "/../Config/reseaux.json");
+
+        $this->projets = $this->getJson(__DIR__ . "/../Config/projects.json");
+        sortProject($this->projets);
+
+        $newArray = [];
+        $idToString = [
+            "PERSO" => "PROJET PERSO",
+            "PRO" => "PROJET PRO",
+            "PHARE" => "PROJET PHARE"
+        ];
+
+        foreach ($this->projets as $url => $projet) {
+            $projet["path"] = $url;
+            if(!array_key_exists($idToString[$projet["categorie"]], $newArray)){
+                $newArray[$idToString[$projet["categorie"]]] = [];
+            }
+            //ajout
+            $newArray[$idToString[$projet["categorie"]]][] = $projet;
+        }
+
+        $this->projets = $newArray;
+    }
+
     public static function getJson(#[FileReference] string $path): array {
         $content = file_get_contents($path, true);
         if(!$content)
             return [];
-        $json =json_decode($content, true);
+        $json = json_decode($content, true);
         unset($json["\$schema"]);
         return $json;
     }
@@ -44,36 +78,14 @@ class DefaultController extends BaseController
         header('X-Robots-Tag: noindex, nofollow');
         echo json_encode(["health" => "check"], JSON_UNESCAPED_UNICODE);
     }
-
     #[Route(path: "/", alias: "home")]
     public function index() : void
     {
         try {
-            $competences = $this->getJson( __DIR__ . "/../Config/competences.json");
-            $projets = $this->getJson(__DIR__ . "/../Config/projects.json");
-            $reseaux = $this->getJson(__DIR__ . "/../Config/reseaux.json");
-
-            sortProject($projets);
-            $newArray = [];
-            $idToString = [
-                "PERSO" => "PROJET PERSO",
-                "PRO" => "PROJET PRO",
-                "PHARE" => "PROJET PHARE"
-            ];
-
-            foreach ($projets as $url => $projet) {
-                $projet["path"] = $url;
-                if(!array_key_exists($idToString[$projet["categorie"]], $newArray)){
-                    $newArray[$idToString[$projet["categorie"]]] = [];
-                }
-                //ajout
-                $newArray[$idToString[$projet["categorie"]]][] = $projet;
-            }
-
             $this->render("pages/index.html.twig",[
-                "competences" => $competences,
-                "projets" => $newArray,
-                "reseaux" => $reseaux
+                "competences" => $this->competences,
+                "projets" => $this->projets,
+                "reseaux" => $this->reseaux
             ]);
 
             return;
