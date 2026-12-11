@@ -2,6 +2,7 @@
 
 namespace Class;
 
+use Symfony\Component\Yaml\Exception\ParseException;
 use Symfony\Component\Yaml\Yaml;
 #[\Attribute]
 class Route
@@ -23,7 +24,7 @@ class Route
         $this->path = $path;
         $this->methods = $methods;
 
-        if($alias == ""){
+        if(strlen($alias) === 0){
             $this->alias = $path;
         }
         else
@@ -31,7 +32,16 @@ class Route
             $this->alias = $alias;
         }
 
-        $origin_yaml = Yaml::parse(file_get_contents("./Config/alias.yml")) ?? [];
+        try {
+            $origin_yaml = Yaml::parse(file_get_contents("./Config/alias.yml")) ?? [];
+        }
+        catch (ParseException|\Exception $e)
+        {
+            $origin_yaml = [];
+        }
+
+        if(array_key_exists($this->alias, $origin_yaml))
+            return;
 
         $val = [
             $this->alias => $path,
@@ -42,6 +52,5 @@ class Route
         $yaml = Yaml::dump($new_yaml);
 
         file_put_contents("./Config/alias.yml", $yaml);
-
     }
 }
